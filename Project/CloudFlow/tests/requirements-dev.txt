@@ -1,0 +1,6 @@
+-r ../preprocessor/requirements.txt
+-r ../inference/requirements.txt
+-r ../metrics_collector/requirements.txt
+-r ../storage_service/requirements.txt
+pytest==8.3.4
+pyyaml==6.0.2

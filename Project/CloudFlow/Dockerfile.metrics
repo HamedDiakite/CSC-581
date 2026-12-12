@@ -1,0 +1,14 @@
+# CloudFlow metrics-collector sidecar image  ->  cloudflow-metrics:local
+# Build from Project/CloudFlow:  sudo docker build -t cloudflow-metrics:local -f Dockerfile.metrics .
+FROM python:3.11-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# curl is included so the demo command `kubectl exec ... -c metrics-collector -- curl -s localhost:9090/metrics` works
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY metrics_collector/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY metrics_collector/collector.py .
+RUN groupadd -g 10001 cloudflow && useradd -u 10001 -g 10001 -M -s /usr/sbin/nologin cloudflow
+USER 10001:10001
+EXPOSE 9090
+CMD ["python", "collector.py"]

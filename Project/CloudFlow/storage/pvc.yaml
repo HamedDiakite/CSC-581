@@ -1,0 +1,13 @@
+# Claim used by the cloudflow-storage Deployment. Stays Pending until the storage pod is scheduled
+# (WaitForFirstConsumer), then binds to cloudflow-data-pv.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cloudflow-data-pvc
+  labels: {app: cloudflow, tier: storage}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: cloudflow-local
+  resources:
+    requests:
+      storage: 5Gi

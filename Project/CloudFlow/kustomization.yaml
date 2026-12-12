@@ -1,0 +1,13 @@
+# Alternative to scripts/deploy.sh:  kubectl apply -k .
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - storage/storageclass.yaml
+  - storage/pv.yaml
+  - storage/pvc.yaml
+  - deployments/storage-deployment.yaml
+  - deployments/inference-deployment.yaml
+  - deployments/preprocessor-deployment.yaml
+  - services/storage-svc.yaml
+  - services/inference-svc.yaml
+  - services/ingress-svc.yaml

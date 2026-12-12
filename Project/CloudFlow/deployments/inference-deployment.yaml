@@ -1,0 +1,74 @@
+# Tier 2: inference. 3 replicas; each pod = classifier + metrics-collector sidecar.
+# The sidecar reaches the classifier's stats endpoint over the shared loopback (localhost:8080)
+# and publishes Prometheus metrics on :9090/metrics.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflow-inference
+  labels: {app: cloudflow, tier: inference}
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: cloudflow, tier: inference}
+  template:
+    metadata:
+      labels: {app: cloudflow, tier: inference}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: /metrics
+    spec:
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+      containers:
+        - name: classifier
+          image: cloudflow-inference:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 5000}
+          env:
+            - {name: STORAGE_URL, value: "http://cloudflow-storage-svc:8000"}
+            - {name: STATS_PORT, value: "8080"}
+            - name: POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+            - name: NODE_NAME
+              valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          readinessProbe:               # keeps the pod out of the Service until the model is loaded
+            httpGet: {path: /readyz, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3
+        - name: metrics-collector
+          image: cloudflow-metrics:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: metrics, containerPort: 9090}
+          env:
+            - {name: STATS_URL, value: "http://localhost:8080/stats"}
+            - {name: METRICS_PORT, value: "9090"}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          readinessProbe:
+            httpGet: {path: /metrics, port: metrics}
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /metrics, port: metrics}
+            initialDelaySeconds: 15
+            periodSeconds: 20

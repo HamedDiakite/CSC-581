@@ -1,0 +1,44 @@
+# Tier 1: ingress / preprocessor. Stateless, 2 replicas, reachable via cloudflow-ingress-svc (NodePort 30080).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflow-preprocessor
+  labels: {app: cloudflow, tier: preprocessor}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: cloudflow, tier: preprocessor}
+  template:
+    metadata:
+      labels: {app: cloudflow, tier: preprocessor}
+    spec:
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+      containers:
+        - name: preprocessor
+          image: cloudflow-ingress:local
+          imagePullPolicy: IfNotPresent     # images are imported into containerd; there is no registry
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: INFERENCE_URL, value: "http://cloudflow-inference-svc:5000"}
+            - {name: STORAGE_URL, value: "http://cloudflow-storage-svc:8000"}
+            - name: POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3

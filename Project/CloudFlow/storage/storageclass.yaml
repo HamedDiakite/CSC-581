@@ -1,0 +1,9 @@
+# Local volumes have no dynamic provisioner. WaitForFirstConsumer delays binding until the
+# storage pod is scheduled, so the PVC binds to the PV on the node the pod actually runs on.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: cloudflow-local
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain

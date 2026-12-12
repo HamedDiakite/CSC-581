@@ -1,0 +1,13 @@
+# CloudFlow Tier 3: storage service image  ->  cloudflow-storage:local
+# Build from Project/CloudFlow:  sudo docker build -t cloudflow-storage:local -f Dockerfile.storage .
+FROM python:3.11-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DATA_DIR=/data/cloudflow
+WORKDIR /app
+COPY storage_service/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY storage_service/app.py .
+RUN groupadd -g 10001 cloudflow && useradd -u 10001 -g 10001 -M -s /usr/sbin/nologin cloudflow \
+    && mkdir -p /data/cloudflow && chown 10001:10001 /data/cloudflow
+USER 10001:10001
+EXPOSE 8000
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]

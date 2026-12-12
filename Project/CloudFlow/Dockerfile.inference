@@ -1,0 +1,22 @@
+# CloudFlow Tier 2: classifier image (ONNX Runtime + MobileNetV2)  ->  cloudflow-inference:local
+# Build from Project/CloudFlow:  sudo docker build -t cloudflow-inference:local -f Dockerfile.inference .
+#
+# Model files: if models/mobilenetv2-12.onnx and models/imagenet_classes.txt are present in the
+# build context they are used as-is. Otherwise they are downloaded at build time. If the build
+# host has no route to GitHub (common on IPv6-only FABRIC sites) the download is skipped and the
+# service runs in its documented deterministic-fallback mode.
+FROM python:3.11-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ARG MODEL_URL=https://github.com/onnx/models/raw/main/validated/vision/classification/mobilenet/model/mobilenetv2-12.onnx
+ARG LABELS_URL=https://raw.githubusercontent.com/pytorch/hub/master/imagenet_classes.txt
+WORKDIR /app
+COPY inference/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY models/ /app/models/
+COPY inference/fetch_model.py .
+RUN MODEL_URL="$MODEL_URL" LABELS_URL="$LABELS_URL" python fetch_model.py
+COPY inference/app.py .
+RUN groupadd -g 10001 cloudflow && useradd -u 10001 -g 10001 -M -s /usr/sbin/nologin cloudflow
+USER 10001:10001
+EXPOSE 5000
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "5000"]

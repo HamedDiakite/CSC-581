@@ -1,0 +1,12 @@
+# Internal only. Load-balances across the inference replicas. Port 9090 exposes the sidecar metrics.
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloudflow-inference-svc
+  labels: {app: cloudflow, tier: inference}
+spec:
+  type: ClusterIP
+  selector: {app: cloudflow, tier: inference}
+  ports:
+    - {name: http, port: 5000, targetPort: 5000, protocol: TCP}
+    - {name: metrics, port: 9090, targetPort: 9090, protocol: TCP}

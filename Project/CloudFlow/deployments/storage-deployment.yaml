@@ -1,0 +1,54 @@
+# Tier 3: storage. Single replica pinned to node3, where the local PV lives.
+# Recreate strategy: the old pod releases the volume (and the SQLite file) before the new one starts.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflow-storage
+  labels: {app: cloudflow, tier: storage}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: cloudflow, tier: storage}
+  template:
+    metadata:
+      labels: {app: cloudflow, tier: storage}
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: node3     # must match `kubectl get nodes` exactly
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        fsGroup: 10001
+      containers:
+        - name: storage
+          image: cloudflow-storage:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - {name: DATA_DIR, value: /data/cloudflow}
+            - name: POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: data, mountPath: /data/cloudflow}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: cloudflow-data-pvc

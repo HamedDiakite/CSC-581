@@ -1,0 +1,11 @@
+# Internal only. Single endpoint: the storage pod on node3.
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloudflow-storage-svc
+  labels: {app: cloudflow, tier: storage}
+spec:
+  type: ClusterIP
+  selector: {app: cloudflow, tier: storage}
+  ports:
+    - {name: http, port: 8000, targetPort: 8000, protocol: TCP}
